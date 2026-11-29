@@ -304,6 +304,19 @@ def test_do_drop_rate_survives_sensor_dropout():
     assert rows[0]["min_do"] == 4.8
 
 
+def test_lowest_do_reads_only_the_latest_readings_so_a_recovered_pond_closes_fast():
+    # DO dipped to 3.2 three minutes ago and is back up: the 5-minute rate still sees the dip, the level rule does not
+    now = utcnow()
+    for seconds_ago, value in ((240, 6.0), (180, 3.2), (60, 5.8), (30, 6.1), (0, 6.2)):
+        _insert_record("do", "pond-lowdo", value, ts=now - timedelta(seconds=seconds_ago))
+    pipeline = compute_do_drop_rate_pipeline(["pond-lowdo"], window_sec=300, level_readings=2)
+    row = next(iter(metrics_collection().aggregate(pipeline)))
+    assert row["min_do"] == 6.1
+    assert row["do_drop_rate_mg_per_l_per_min"] == pytest.approx(-0.05, abs=0.01)
+    whole_window = compute_do_drop_rate_pipeline(["pond-lowdo"], window_sec=300)
+    assert next(iter(metrics_collection().aggregate(whole_window)))["min_do"] == 3.2
+
+
 def test_do_drop_rate_all_ponds_in_one_query():
     ponds = pond_ids()
     now = utcnow()

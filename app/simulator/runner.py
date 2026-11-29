@@ -150,17 +150,18 @@ def ponds_to_retest(
     manual_last: dict[str, dict[MetricType, float]],
     last_test_at: dict[str, datetime],
     now: datetime,
-    ended: set[str] | frozenset[str] = frozenset(),
+    changed: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
     """Ponds where a condition moved the test-kit metrics since the last test: test the water now, not at the next
-    slot. A condition that is still ramping up changes them every tick, so wait MANUAL_RETEST_MIN between tests.
-    Ponds in `ended` (a remedy just ended a condition) are tested at once, so the remedy check sees the new water."""
+    slot. A condition that ramps up or fades out changes them every tick, so wait MANUAL_RETEST_MIN between tests.
+    Ponds in `changed` (a condition just started or ended) are tested at once, so the incident opens, and the remedy
+    check sees the new water, on the worker's next cycle."""
     due = []
     for pid, offsets in manual_now.items():
         if offsets == manual_last.get(pid, {}):
             continue
         last = last_test_at.get(pid)
-        if pid in ended or last is None or now - last >= timedelta(minutes=MANUAL_RETEST_MIN):
+        if pid in changed or last is None or now - last >= timedelta(minutes=MANUAL_RETEST_MIN):
             due.append(pid)
     return due
 
@@ -186,12 +187,12 @@ async def run_simulation() -> None:
         t0 = time.time()
         now = utcnow()
         manual_now, running_now = tick(client, sims, now)
-        ended = {pid for pid, types in running_now.items() if running_last.get(pid, frozenset()) - types}
+        changed = {pid for pid, types in running_now.items() if types != running_last.get(pid, frozenset())}
         running_last.update(running_now)
         if _is_manual_reading_time(now):
             tested = list(ponds)
         else:
-            tested = ponds_to_retest(manual_now, manual_last, last_test_at, now, ended)
+            tested = ponds_to_retest(manual_now, manual_last, last_test_at, now, changed)
         if tested:
             post_manual_readings(client, tested, now, manual_now)
         for pid in tested:

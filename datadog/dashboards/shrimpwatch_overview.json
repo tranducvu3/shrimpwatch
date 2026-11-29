@@ -493,6 +493,7 @@
                       "alias": "Mặn ppt",
                       "conditional_formats": [
                         {"comparator": "<", "value": 10, "palette": "white_on_yellow"},
+                        {"comparator": ">", "value": 20, "palette": "white_on_yellow"},
                         {"comparator": ">=", "value": 10, "palette": "white_on_green"}
                       ]
                     },
@@ -870,7 +871,10 @@
                   "style": {"palette": "classic"}
                 }
               ],
-              "markers": [{"value": "y = 10", "display_type": "warning dashed", "label": "Độ mặn cảnh báo 10 ppt"}],
+              "markers": [
+                {"value": "y = 10", "display_type": "warning dashed", "label": "Độ mặn cảnh báo 10 ppt"},
+                {"value": "y = 20", "display_type": "warning dashed", "label": "Độ mặn cảnh báo 20 ppt"}
+              ],
               "yaxis": {"min": "0", "include_zero": true}
             },
             "layout": {"x": 0, "y": 2, "width": 6, "height": 2}

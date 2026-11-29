@@ -64,7 +64,7 @@ Data groups collected:
 
 | Metric | Unit | Source | Operational meaning | Alert threshold |
 |---|---|---|---|---|
-| `salinity` | ppt | sensor | Salinity drops after heavy rain → shrimp go into shock, molting goes wrong | < 10 ppt |
+| `salinity` | ppt | sensor | Salinity drops after heavy rain, or rises in a drought or with salt intrusion → shrimp go into shock, molting goes wrong | < 10 or > 20 ppt |
 | `orp` | mV | sensor | A proxy for the pond bottom: ORP falls together with DO when the aerator fails → anaerobic decomposition, H₂S risk | < 100 mV |
 | `tan` | mg/L | manual | Total ammonia from the test kit, input for the NH₃ calculation. Warning at 1 mg/L: below the ≈1.45 mg/L juvenile safe level reported for *L. vannamei*, above the stricter limits for larvae/postlarvae (0.4–0.8 mg/L); NH₃ stays the toxicity check | > 1 mg/L |
 | `nitrite` | mg/L | manual | NO₂⁻ causes oxygen deficiency in shrimp blood | > 1 mg/L |
@@ -80,12 +80,12 @@ The worker checks every pond every 30 seconds. A value outside the safe range op
 
 | Metric | Unit | Safe range | Incident when | Severity | Value checked |
 |---|---|---|---|---|---|
-| Aerator power | W | ≥ 50 | < 50 | critical (`pump_failure`) | 5-min average |
-| DO | mg/L | ≥ 4 | < 4 · < 3 | warning · critical | 5-min minimum |
+| Aerator power | W | ≥ 50 | < 50 | critical (`pump_failure`) | average of the latest 2 readings |
+| DO | mg/L | ≥ 4 | < 4 · < 3 | warning · critical | lowest of the latest 2 readings |
 | DO drop rate | mg/L/min | < 0.05 | ≥ 0.05 (aerator running) | warning | 5-min window |
-| Temperature | °C | 26 – 32 | outside the range | warning | 5-min average |
-| pH | — | 7.5 – 8.5 | outside the range | warning | 5-min average |
-| Salinity | ppt | ≥ 10 | < 10 | warning | 5-min average |
+| Temperature | °C | 26 – 32 | outside the range | warning | average of the latest 2 readings |
+| pH | — | 7.5 – 8.5 | outside the range | warning | average of the latest 2 readings |
+| Salinity | ppt | 10 – 20 | outside the range | warning | average of the latest 2 readings |
 | ORP | mV | ≥ 100 | < 100 | warning | latest, last 5 min |
 | NH₃ (toxic ammonia) | mg/L | ≤ 0.1 | > 0.1 | warning | derived, see below |
 | CO₂ | mg/L | ≤ 10 | > 10 | warning | derived, see below |
@@ -96,7 +96,8 @@ The worker checks every pond every 30 seconds. A value outside the safe range op
 | Probe feed (`sensor_offline`) | — | readings keep arriving | silent > 120 s, or < 50 % of the expected readings over 5 min | warning | `$densify` + `$fill`, see below |
 
 - **Priority** when several rules fire: aerator → DO → temperature, pH, salinity → NH₃, nitrite, TAN, CO₂, ORP, alkalinity → probe feed. A pond has one open incident; it escalates to a more severe cause but never downgrades.
-- **Recovery**: the worker closes the incident when the 5-min minimum DO is above 4.5 mg/L (threshold + 0.5) and the aerator draws more than 500 W (or sends no power data).
+- **Recovery**: the worker closes the incident when no rule fires any more, the lowest of the latest 2 DO readings is above 4.5 mg/L (threshold + 0.5) and the aerator draws more than 500 W (or sends no power data).
+- **Timing**: the level rules read the latest 2 readings (`LEVEL_READINGS`, one reading per 30 s) instead of a 5-minute window, so an incident opens, and closes, a minute or two after the water changes. Only the DO drop rate keeps the 5-minute window: over two readings its slope would be sensor noise.
 
 **Derived metrics** (written back to `metrics` with `source: derived`):
 
@@ -344,7 +345,7 @@ Go to [http://localhost:8000/docs](http://localhost:8000/docs):
 | `GET /ponds/manual-readings` | Latest test-kit reading per pond and metric within the last 24 hours (control panel) |
 | `POST /ponds/{pond_id}/scenarios` | Starts a metric-offset scenario: `{"scenario": "do\|temperature\|ph\|salinity", "offset": -3, "duration_min": 15}` |
 | `DELETE /ponds/{pond_id}/scenarios[/{scenario}]` | Stops one or all scenarios of a pond |
-| `POST /ponds/{pond_id}/conditions/{condition}` | Turns on a condition until it is stopped: `heavy_rain`, `hot_sun`, `overfeeding`, `algae_bloom`, `aerator_failure`, `cloudy`, `high_density`, `water_exchange`, `algae_crash`, `dirty_bottom`, `salinity_rise`, `liming`, `sensor_offline` (several can run at once). `?severity=light\|medium\|severe` (default `medium`) scales the offsets by 0.5 / 1 / 1.5. The effect builds up over the condition's ramp (5 to 30 min, aerator failure at once); liming and water exchange are one-off actions that fade out and end by themselves |
+| `POST /ponds/{pond_id}/conditions/{condition}` | Turns on a condition until it is stopped: `heavy_rain`, `hot_sun`, `overfeeding`, `algae_bloom`, `aerator_failure`, `cloudy`, `high_density`, `water_exchange`, `algae_crash`, `dirty_bottom`, `salinity_rise`, `liming`, `sensor_offline` (several can run at once). `?severity=light\|medium\|severe` (default `medium`) scales the offsets by 0.5 / 1 / 1.5. The effect applies at once (a condition can define a ramp to build it up instead); liming and water exchange are one-off actions that fade out and end by themselves |
 | `POST /ponds/{pond_id}/remedies/{remedy}` | A farmer's fix that ends the conditions it solves: `repair_aerator`, `clean_bottom`, `cut_feed`, `thin_stock`, `lime` |
 | `DELETE /ponds/{pond_id}/conditions[/{condition}]` | Stops one or all conditions of a pond |
 | `GET /ponds/scenarios/catalog` | Conditions (with ramp and duration) and the metrics each one changes, severities, remedies, scenario offset limits, alert thresholds |
@@ -373,12 +374,12 @@ Open [http://localhost:8000/control](http://localhost:8000/control) to create ab
   | Overfeeding (*Cho ăn dư*) | DO −1.5, pH −0.2, TAN +1.2, nitrite +0.6 | ORP ↓, NH₃ ↑, CO₂ ↑ |
   | Algae bloom (*Tảo phát triển*) | pH +0.6, DO +1 | ORP ↑, NH₃ ↑, CO₂ ↓ |
   | Aerator failure (*Quạt nước hỏng*) | aerator stops: power 0 W, DO falls steadily | ORP ↓ |
-  | Cloudy weather (*Trời âm u*) | DO −1.5, pH −0.3, temperature −1 °C | ORP ↓, NH₃ ↓, CO₂ ↑ |
+  | Cloudy weather (*Trời âm u*) | DO −2.1, pH −0.3, temperature −1 °C | ORP ↓, NH₃ ↓, CO₂ ↑ |
   | High stocking density (*Mật độ nuôi cao*) | DO −1.5, pH −0.15, TAN +0.6, nitrite +0.2 | ORP ↓, NH₃ ↑, CO₂ ↑ |
   | Water exchange (*Thay nước*) | DO +0.5, temperature −1 °C, TAN −0.3, nitrite −0.15, alkalinity −15 | ORP ↑, NH₃ ↓, CO₂ ↓ |
   | Probe offline (*Đầu dò mất kết nối*) | the probe stops sending DO, temperature, pH, salinity, ORP; the water does not change | `sensor_offline` incident; *Sửa đầu dò* ends it |
 
-  DO and ORP move gradually (about 20 minutes); alkalinity, TAN and nitrite are re-tested on the simulator's next send whenever a condition starts or stops, so their change shows right away. Offsets live in `app/domain/conditions.py`.
+  Temperature, pH and salinity change on the simulator's next send; DO and ORP fall gradually (about 20 minutes) and climb back within a couple of minutes; alkalinity, TAN and nitrite are re-tested on the simulator's next send whenever a condition starts or stops, so their change shows right away. The panel switches conditions on at the *severe* level: every one of them (except the water exchange treatment) opens an incident one to two minutes later, and the incident closes one to two minutes after the condition is cleared. Offsets live in `app/domain/conditions.py`.
 - **Incidents**: a pond with an open incident shows it as a line on its card. Click it to handle the incident in one place (the list of open and recently recovered incidents is on the Datadog dashboard):
   - **Timings**: detected N seconds after the fault (green within the 2-minute SLO), acknowledged after, recovered after.
   - **Evidence**: the DO forecast (*Dự báo ≈ N phút nữa DO < 3 mg/L*), lowest DO, drop rate, aerator power, ORP, NH₃ and the other readings stored with the incident.
@@ -429,7 +430,7 @@ Monitors in [datadog/monitors/](datadog/monitors/) (same thresholds as `app/core
 | Low ORP | `orp` < 100 mV | `orp_out_of_range` (warning) |
 | High CO₂ | `co2` > 10 mg/L | `co2_out_of_range` (warning) |
 
-The worker also opens a warning incident, with no Datadog monitor, when the test-kit readings cross their threshold (they arrive a few times a day, too rarely for a 5-minute monitor): `tan_out_of_range`, `nitrite_out_of_range`, `alkalinity_out_of_range`.
+The worker also opens a warning incident, with no Datadog monitor, when the test-kit readings cross their threshold (they arrive a few times a day, too rarely for a 5-minute monitor): `tan_out_of_range`, `nitrite_out_of_range`, `alkalinity_out_of_range`; and when salinity rises above 20 ppt (`salinity_out_of_range`, the same cause as low salinity). The farmer alert still covers them: it is sent for every incident the worker opens.
 
 **System health.** These watch ShrimpWatch itself, so a silent pond never means a broken pipeline:
 
@@ -491,7 +492,7 @@ The core feature, showing MongoDB and Datadog working together.
 
 | Step | State | Action |
 |---|---|---|
-| 1. **Detect** | `open` | The aerator reports *off* (`pump_status = 0`) in two readings in a row → the ingest API opens a **CRITICAL** incident at once, `root_cause = pump_failure`: **within 60 seconds** of the failure at one reading per 30 s. The worker's 5-minute power average (< 50 W) is the second line of defence |
+| 1. **Detect** | `open` | The aerator reports *off* (`pump_status = 0`) in two readings in a row → the ingest API opens a **CRITICAL** incident at once, `root_cause = pump_failure`: **within 60 seconds** of the failure at one reading per 30 s. The worker's power average (< 50 W over the latest 2 readings) is the second line of defence |
 | 2. **Investigate** | `investigating` | The technician checks the aerator's power supply and records an action note |
 | 3. **Resolve** | `resolving` | Apply the suggested remedy (`pump_failure` → *repair aerator*; waste causes → *cut feed*, *clean bottom*; see `app/domain/remedies.py`) with one call, or replace the parts and restore aerator power by hand. The worker keeps tracking the incident: if the fault persists, the worker updates this same incident (no duplicate incident is opened) |
 | 4. **Recover** | `recovered` | The aerator runs again and DO is stable (5 minutes) → **the worker closes** the incident by itself from `open`/`investigating`/`resolving`. Every transition writes an event to `events` |

@@ -122,7 +122,7 @@ def test_conditions_start_stack_and_clear(client: TestClient):
     pond = next(p for p in client.get("/ponds").json() if p["_id"] == POND)
     assert set(pond["conditions"]) == {"overfeeding", "high_density", "cloudy"}
     changes = {c["metric"]: c for c in pond["changes"]}
-    assert changes["do"]["offset"] == -4.5
+    assert changes["do"]["offset"] == -5.0  # -1.5 - 1.5 - 2.1, clamped to the DO scenario limit
     assert changes["tan"]["direction"] == "up"
     assert events_collection().find_one({"event": "condition_start", "pond_id": POND}) is not None
 

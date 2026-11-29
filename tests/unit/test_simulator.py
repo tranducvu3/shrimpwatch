@@ -51,6 +51,24 @@ def test_do_and_orp_recover_within_minutes_once_the_aerator_is_repaired():
     assert repaired["orp"] > before["orp"] - 40
 
 
+def test_do_is_back_at_its_level_two_minutes_after_a_condition_ends():
+    # Same seed and times: `normal` never had the condition, so the comparison does not depend on time of day
+    normal, hit = PondSimulator("pond-05"), PondSimulator("pond-05")
+    t = datetime(2026, 1, 1, 12, 0)
+    for i in range(1, 11):  # 5 min of a condition that pulls DO down
+        ts = t + timedelta(seconds=30 * i)
+        base = _values(normal.step(ts, pump_failed=False))
+        low = _values(hit.step(ts, pump_failed=False, offsets={ScenarioType.DO: -3.0}))
+    assert low["do"] < base["do"] - 0.8
+    t += timedelta(minutes=5)
+    for i in range(1, 5):  # 2 min after it ends
+        ts = t + timedelta(seconds=30 * i)
+        base = _values(normal.step(ts, pump_failed=False))
+        back = _values(hit.step(ts, pump_failed=False))
+    # Closer than the "DO falling fast" rule's 0.25 mg/L over 5 minutes: a recovered pond must not read as falling
+    assert back["do"] > base["do"] - 0.2
+
+
 def _values(records):
     return {r.metric.value: r.value for r in records}
 

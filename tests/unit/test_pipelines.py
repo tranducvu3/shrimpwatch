@@ -15,6 +15,15 @@ def test_do_drop_rate_window_is_time_based():
     match, window = compute_do_drop_rate_pipeline(["pond-01"], window_sec=300, now=NOW)[:2]
     assert match["$match"]["timestamp"]["$lte"] == NOW
     assert window["$setWindowFields"]["output"]["do_rate"]["window"] == {"range": [-300, 0], "unit": "second"}
+    assert window["$setWindowFields"]["output"]["min_do"]["window"] == {"range": [-300, 0], "unit": "second"}
+
+
+def test_lowest_do_can_read_only_the_latest_readings():
+    output = compute_do_drop_rate_pipeline(["pond-01"], window_sec=300, now=NOW, level_readings=2)[1]
+    output = output["$setWindowFields"]["output"]
+    assert output["min_do"]["window"] == {"documents": [-1, 0]}
+    # The drop rate keeps the whole time window: over two readings its slope would be sensor noise
+    assert output["do_rate"]["window"] == {"range": [-300, 0], "unit": "second"}
 
 
 def test_rollup_covers_whole_hours_and_merges_idempotently():

@@ -15,7 +15,9 @@ from app.domain.scenarios import ScenarioType
 # the cause is removed, so the farmer sees a remedy work during the demo
 DO_FALL_TAU_MIN = 10.0
 ORP_FALL_TAU_MIN = 5.0
-RECOVERY_TAU_MIN = 2.0
+RECOVERY_TAU_MIN = 1.0
+# A running aerator holds DO this far above the day curve
+AERATION_GAIN = 0.4
 
 
 def _hour_fraction(dt: datetime) -> float:
@@ -64,9 +66,12 @@ class PondSimulator:
             drift = 0.0
             aeration = -0.1 + self._rng.gauss(0, 0.005)
         else:
-            tau_min = RECOVERY_TAU_MIN if do_baseline > self._do_last else DO_FALL_TAU_MIN
-            drift = (do_baseline - self._do_last) * min(1.0, delta_min / tau_min)
-            aeration = +0.04 + self._rng.gauss(0, 0.005)
+            # Pulled to the level the aerator holds: slowly down to it, quickly back up to it. Climbing all the way
+            # back matters: a DO left a few tenths short still reads as "falling" against five minutes ago
+            target = do_baseline + AERATION_GAIN
+            tau_min = RECOVERY_TAU_MIN if target > self._do_last else DO_FALL_TAU_MIN
+            drift = (target - self._do_last) * min(1.0, delta_min / tau_min)
+            aeration = self._rng.gauss(0, 0.005)
         do = max(0.5, min(10.0, self._do_last + drift + aeration * delta_min + self._rng.gauss(0, 0.03)))
         self._do_last = do
         self._do_last_ts = now

@@ -52,7 +52,9 @@ class Settings(BaseSettings):
     ALK_WARN: float = 120.0
     CO2_WARN: float = 10.0
     DO_DROP_RATE_WARN_MGPERL_PER_MIN: float = 0.05
+    # The ponds run at about 15 ppt: a swing of more than 5 ppt either way (rain; drought or salt intrusion) is a shock
     SALINITY_WARN_LOW: float = 10.0
+    SALINITY_WARN_HIGH: float = 20.0
     ORP_WARN_LOW: float = 100.0
     NH3_WARN: float = 0.1
     NITRITE_WARN: float = 1.0
@@ -64,6 +66,11 @@ class Settings(BaseSettings):
     # Worker: check interval and thresholds for detecting pump failure / recovery
     WORKER_INTERVAL_SEC: int = 30
     DO_WINDOW_SEC: int = 300
+    # The level rules (temperature, pH, salinity and aerator power averages, lowest DO) read this many of the latest
+    # readings: at one reading per 30 s an incident opens and recovers a minute or two after the water changes.
+    # Counted in readings, not seconds, so a late reading never looks like a recovered pond. The DO drop rate keeps
+    # the whole DO_WINDOW_SEC: over one minute its slope would be sensor noise
+    LEVEL_READINGS: int = 2
     PUMP_FAILED_MAX_WATTS: float = 50.0
     PUMP_RUNNING_MIN_WATTS: float = 500.0
     # Consecutive pump_status = 0 readings that mean the aerator has stopped (checked at ingest and by the worker)

@@ -46,6 +46,10 @@ def _ph_off_centre(value: float, t: Thresholds) -> float:
     return abs(value - (t.ph_warn_low + t.ph_warn_high) / 2)
 
 
+def _salinity_off_centre(value: float, t: Thresholds) -> float:
+    return abs(value - (t.salinity_warn_low + t.salinity_warn_high) / 2)
+
+
 _WATCHES: dict[MetricType, _Watch] = {
     MetricType.DO: _Watch(_low_is_bad, 0.05),
     MetricType.ORP: _Watch(_low_is_bad, 10.0),
@@ -54,7 +58,7 @@ _WATCHES: dict[MetricType, _Watch] = {
     MetricType.TAN: _Watch(_high_is_bad, 0.05),
     MetricType.NITRITE: _Watch(_high_is_bad, 0.05),
     MetricType.ALKALINITY: _Watch(_low_is_bad, 5.0),
-    MetricType.SALINITY: _Watch(_low_is_bad, 0.2),
+    MetricType.SALINITY: _Watch(_salinity_off_centre, 0.2),
     MetricType.TEMPERATURE: _Watch(_temperature_off_centre, 0.3),
     MetricType.PH: _Watch(_ph_off_centre, 0.05),
     # An aerator either runs (~1500 W) or not: anything under a few hundred watts is not a repair
