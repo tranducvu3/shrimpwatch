@@ -25,7 +25,7 @@
 | Presentation slides | https://docs.google.com/presentation/d/1lcJRpduLPZgq1mnCmV33ZwZ47QtHYzXw/edit |
 | Architecture & data flow | https://claude.ai/artifact/GkSyo6njdS6adH3TvyYGRp (Vietnamese) |
 | Measured results | https://claude.ai/artifact/HjggDSB9qfRTuZKcRNBKC4 (every figure with its Datadog, MongoDB or control panel screenshot) · summary in [Verification Results](#verification-results-real-data) |
-| Public Datadog dashboard | https://p.ap2.datadoghq.com/sb/df43cbfe-db6e-11f1-90ed-d665c76b3b64-d9c772d74be7246440cc33d4020a6238 |
+| Public Datadog dashboard | https://p.datadoghq.com/sb/d5d2c9a9-cc28-11f1-85c9-1e4081f582ab-83dea3dd02aa00b3681ab697026e050d |
 | Demonstrated incident | Pond 1 aerator fails → DO drops → a **CRITICAL `pump_failure`** incident opens → Investigate → Resolve → the worker closes the incident by itself once readings are stable. Secondary scenario: heavy rain pushes pond 3 salinity below 10 ppt. Details: [Demo scenario](#incident-demo-scenario-incident-lifecycle), [31/10 verification](#0-end-to-end-verification-on-31102026) |
 | Reuse & AI declaration | [Section 11](#declaration-of-reused-components-datasets--ai-tools) |
 
