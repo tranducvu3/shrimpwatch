@@ -299,9 +299,9 @@
 <main>
   <div class="note">
     Các điều khiển thay đổi dữ liệu simulator gửi lên. Simulator áp dụng ở lần gửi kế tiếp (mỗi 30 giây), worker
-    kiểm tra ao mỗi 30 giây, còn monitor Datadog xét cửa sổ 5 phút, nên cần chờ 1–5 phút để thấy sự cố hoặc cảnh
-    báo. DO đổi dần và đạt gần mức mới sau khoảng 20 phút; độ kiềm, TAN, nitrite được đo lại ngay khi bật hoặc tắt
-    một điều kiện.
+    kiểm tra ao mỗi 30 giây: sự cố mở sau khoảng 1–2 phút kể từ khi bật một điều kiện và tự đóng sau khoảng 1–2 phút
+    kể từ khi tắt. Monitor Datadog xét cửa sổ 5 phút nên cảnh báo của Datadog đến chậm hơn. DO giảm dần (gần mức mới
+    sau khoảng 20 phút) và hồi phục nhanh; độ kiềm, TAN, nitrite được đo lại ngay khi bật hoặc tắt một điều kiện.
   </div>
   <section class="sys" aria-labelledby="sys-title">
     <div class="sys-head">
@@ -415,7 +415,7 @@
       case "do": return value < t.do_critical ? "crit" : value < t.do_warn ? "warn" : "";
       case "temperature": return value < t.temp_warn_low || value > t.temp_warn_high ? "warn" : "";
       case "ph": return value < t.ph_warn_low || value > t.ph_warn_high ? "warn" : "";
-      case "salinity": return value < t.salinity_warn_low ? "warn" : "";
+      case "salinity": return value < t.salinity_warn_low || value > t.salinity_warn_high ? "warn" : "";
       case "orp": return value < t.orp_warn_low ? "warn" : "";
       case "pump_power": return value < t.pump_failed_max_watts ? "crit" : "";
       case "co2": return value > t.co2_warn ? "warn" : "";

@@ -24,6 +24,7 @@ T = Thresholds(
     ph_warn_low=7.5,
     ph_warn_high=8.5,
     salinity_warn_low=10.0,
+    salinity_warn_high=20.0,
     orp_warn_low=100.0,
     nh3_warn=0.1,
     co2_warn=10.0,
@@ -57,7 +58,7 @@ def test_pump_failure_is_critical():
 def test_pump_failure_without_do_window_leaves_out_unknown_values():
     f = evaluate(snap(avg_pump=0.0, drop_rate=None, min_do=None), T)
     assert f.root_cause == "pump_failure"
-    assert f.description == "Quạt ao pond-01 đã dừng. Công suất trung bình 5 phút gần nhất: 0.0 W."
+    assert f.description == "Quạt ao pond-01 đã dừng. Công suất trung bình 2 lần đo gần nhất: 0.0 W."
 
 
 def test_pump_failure_caught_at_ingest_names_only_the_stop():
@@ -68,7 +69,7 @@ def test_pump_failure_caught_at_ingest_names_only_the_stop():
 def test_pump_failure_description_lists_known_measurements():
     f = evaluate(snap(avg_pump=10.0, drop_rate=0.0123, min_do=4.5), T)
     assert f.description == (
-        "Quạt ao pond-01 đã dừng. Công suất trung bình 5 phút gần nhất: 10.0 W. "
+        "Quạt ao pond-01 đã dừng. Công suất trung bình 2 lần đo gần nhất: 10.0 W. "
         "Tốc độ giảm DO: 0.0123 mg/L/phút. DO thấp nhất: 4.50 mg/L."
     )
 
@@ -105,6 +106,7 @@ def test_recovery_needs_safe_do_and_running_pump():
         ({"ph": 8.9}, "ph_out_of_range"),
         ({"ph": 7.2}, "ph_out_of_range"),
         ({"salinity": 8.3}, "salinity_out_of_range"),
+        ({"salinity": 24.0}, "salinity_out_of_range"),
     ],
 )
 def test_environment_out_of_range_is_warning(kwargs, root_cause):

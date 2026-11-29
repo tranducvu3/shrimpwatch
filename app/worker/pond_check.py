@@ -30,7 +30,7 @@ FORECAST_HORIZON_MIN = 240
 
 
 def load_do_windows(pond_ids: list[str]) -> dict[str, dict]:
-    rows = metrics_repo.do_windows(pond_ids, window_sec=settings.DO_WINDOW_SEC)
+    rows = metrics_repo.do_windows(pond_ids, window_sec=settings.DO_WINDOW_SEC, level_readings=settings.LEVEL_READINGS)
     for pond_id, row in rows.items():
         logger.info("DO window computed", extra={"pond": pond_id, "row": row})
     return rows
@@ -58,6 +58,11 @@ def _latest_manual(pond_id: str, metric: str, now):
     return metrics_repo.latest_value(pond_id, metric, now - derivations.MANUAL_FRESHNESS, source=Source.MANUAL.value)
 
 
+def _level_average(pond_id: str, metric: str, now):
+    """Average of the latest LEVEL_READINGS readings (not a single point, to avoid sensor noise)."""
+    return metrics_repo.average_value(pond_id, metric, now - RECENT, limit=settings.LEVEL_READINGS)
+
+
 def check_pond(pond_id: str, do_row: dict | None = None, sensor: SensorHealth | None = None) -> None:
     set_span_tags(pond_id=pond_id, device_type=DeviceType.WORKER.value)
     if do_row is None:
@@ -73,13 +78,13 @@ def check_pond(pond_id: str, do_row: dict | None = None, sensor: SensorHealth | 
 
     snapshot = PondSnapshot(
         pond_id=pond_id,
-        avg_pump_watts=metrics_repo.average_value(pond_id, "pump_power", now - RECENT),
+        avg_pump_watts=_level_average(pond_id, "pump_power", now),
         do_drop_rate=do_row.get("do_drop_rate_mg_per_l_per_min"),
         min_do=do_row.get("min_do"),
         last_do=do_row.get("last_do"),
-        avg_temperature=metrics_repo.average_value(pond_id, "temperature", now - RECENT),
-        avg_ph=metrics_repo.average_value(pond_id, "ph", now - RECENT),
-        avg_salinity=metrics_repo.average_value(pond_id, "salinity", now - RECENT),
+        avg_temperature=_level_average(pond_id, "temperature", now),
+        avg_ph=_level_average(pond_id, "ph", now),
+        avg_salinity=_level_average(pond_id, "salinity", now),
         last_orp=last_orp,
         nh3=derived.nh3,
         co2=derived.co2,
