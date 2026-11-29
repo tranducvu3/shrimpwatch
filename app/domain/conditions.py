@@ -1,9 +1,10 @@
 """Pond conditions: real-world situations (heavy rain, overfeeding, aerator failure...) that change several metrics.
 
 Each condition is a bundle of offsets on the base metrics, scaled by a severity (light/medium/severe). The effect
-builds up over `ramp_min` minutes; a condition with `duration_min` (liming, water exchange) fades out linearly and
-expires on its own. Several conditions can run at once on a pond: their offsets add up, clamped to the scenario
-limits so the result stays physical. Remedies (repair the aerator, clean the bottom...) end the conditions they fix.
+applies at once (a condition can set `ramp_min` to build it up instead); a condition with `duration_min` (liming,
+water exchange) fades out linearly and expires on its own. Several conditions can run at once on a pond: their
+offsets add up, clamped to the scenario limits so the result stays physical. Remedies (repair the aerator, clean
+the bottom...) end the conditions they fix.
 Pure functions: the API stores the active conditions in the pond document, the simulator reads them back and
 applies `combined_effects`.
 """
@@ -44,7 +45,8 @@ class Severity(str, Enum):
 
 # Multiplier on the condition's offsets: the `effects` below are the medium case
 SEVERITY_FACTOR = {Severity.LIGHT: 0.5, Severity.MEDIUM: 1.0, Severity.SEVERE: 1.5}
-DEFAULT_RAMP_MIN = 15
+# At once: a live demo shows the incident a minute or two after a condition is switched on, not 5-30 minutes later
+DEFAULT_RAMP_MIN = 0
 
 
 @dataclass(frozen=True)
@@ -68,43 +70,36 @@ CONDITIONS: dict[ConditionType, Condition] = {
         "Mưa lớn",
         "Nước mưa pha loãng ao: giảm độ mặn, nhiệt độ, pH và độ kiềm",
         {MetricType.SALINITY: -6.0, MetricType.TEMPERATURE: -2.0, MetricType.PH: -0.4, MetricType.ALKALINITY: -30.0},
-        ramp_min=5,
     ),
     ConditionType.HOT_SUN: Condition(
         "Nắng nóng",
         "Nước nóng lên, giữ được ít oxy hơn; tảo quang hợp làm pH tăng",
         {MetricType.TEMPERATURE: 4.0, MetricType.DO: -1.0, MetricType.PH: 0.3},
-        ramp_min=20,
     ),
     ConditionType.OVERFEEDING: Condition(
         "Cho ăn dư",
         "Thức ăn thừa phân huỷ: tiêu tốn oxy, tăng amoni (TAN) và nitrite",
         {MetricType.DO: -1.5, MetricType.PH: -0.2, MetricType.TAN: 1.2, MetricType.NITRITE: 0.6},
-        ramp_min=15,
     ),
     ConditionType.ALGAE_BLOOM: Condition(
         "Tảo phát triển",
         "Tảo dày quang hợp mạnh ban ngày: pH và DO tăng cao",
         {MetricType.PH: 0.6, MetricType.DO: 1.0},
-        ramp_min=30,
     ),
     ConditionType.AERATOR_FAILURE: Condition(
         "Quạt nước hỏng",
         "Quạt ngừng chạy: DO và ORP giảm dần, công suất quạt về 0",
         pump_failed=True,
-        ramp_min=0,
     ),
     ConditionType.CLOUDY: Condition(
         "Trời âm u",
         "Ít nắng, tảo quang hợp kém: DO và pH giảm, nước mát hơn",
-        {MetricType.DO: -1.5, MetricType.PH: -0.3, MetricType.TEMPERATURE: -1.0},
-        ramp_min=20,
+        {MetricType.DO: -2.1, MetricType.PH: -0.3, MetricType.TEMPERATURE: -1.0},
     ),
     ConditionType.HIGH_DENSITY: Condition(
         "Mật độ nuôi cao",
         "Nhiều tôm hô hấp và thải hơn: DO giảm, TAN và nitrite tăng",
         {MetricType.DO: -1.5, MetricType.PH: -0.15, MetricType.TAN: 0.6, MetricType.NITRITE: 0.2},
-        ramp_min=30,
     ),
     ConditionType.WATER_EXCHANGE: Condition(
         "Thay nước",
@@ -116,39 +111,33 @@ CONDITIONS: dict[ConditionType, Condition] = {
             MetricType.NITRITE: -0.15,
             MetricType.ALKALINITY: -15.0,
         },
-        ramp_min=0,
         duration_min=120,
     ),
     ConditionType.ALGAE_CRASH: Condition(
         "Tảo tàn",
         "Tảo chết hàng loạt: phân huỷ tiêu tốn oxy, pH giảm mạnh, amoni (TAN) và nitrite tăng vọt",
         {MetricType.DO: -2.5, MetricType.PH: -0.5, MetricType.TAN: 1.5, MetricType.NITRITE: 0.5},
-        ramp_min=20,
     ),
     ConditionType.DIRTY_BOTTOM: Condition(
         "Đáy ao bẩn",
         "Bùn đáy tích tụ phân huỷ: DO giảm, pH giảm, TAN và nitrite tăng",
         {MetricType.DO: -1.2, MetricType.PH: -0.25, MetricType.TAN: 0.9, MetricType.NITRITE: 0.3},
-        ramp_min=30,
     ),
     ConditionType.SALINITY_RISE: Condition(
         "Độ mặn tăng",
         "Nắng hạn, bốc hơi hoặc xâm nhập mặn: độ mặn và nhiệt độ tăng, DO giảm nhẹ",
         {MetricType.SALINITY: 6.0, MetricType.TEMPERATURE: 1.0, MetricType.DO: -0.5},
-        ramp_min=30,
     ),
     ConditionType.LIMING: Condition(
         "Bón vôi",
         "Rải vôi nâng độ kiềm và pH, kéo CO2 xuống",
         {MetricType.PH: 0.5, MetricType.ALKALINITY: 40.0},
-        ramp_min=0,
         duration_min=240,
     ),
     ConditionType.SENSOR_OFFLINE: Condition(
         "Đầu dò mất kết nối",
         "Đầu dò đo nước hết pin hoặc đứt dây: không còn số đo DO, pH, nhiệt độ, độ mặn, ORP",
         sensor_offline=True,
-        ramp_min=0,
     ),
 }
 

@@ -184,6 +184,7 @@ def scenario_catalog() -> dict:
             "ph_warn_low": settings.PH_WARN_LOW,
             "ph_warn_high": settings.PH_WARN_HIGH,
             "salinity_warn_low": settings.SALINITY_WARN_LOW,
+            "salinity_warn_high": settings.SALINITY_WARN_HIGH,
             "orp_warn_low": settings.ORP_WARN_LOW,
             "co2_warn": settings.CO2_WARN,
             "nh3_warn": settings.NH3_WARN,

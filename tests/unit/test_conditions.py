@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 from app.domain.conditions import (
@@ -118,8 +119,19 @@ def test_severity_scales_the_offsets():
     assert active_conditions(bad, NOW)[0].severity is Severity.MEDIUM
 
 
-def test_effect_builds_up_gradually():
-    ramp = CONDITIONS[ConditionType.ALGAE_CRASH].ramp_min
+def test_conditions_take_effect_at_once():
+    # No ramp: the first reading after a condition starts already carries its whole offset
+    for condition, spec in CONDITIONS.items():
+        assert spec.ramp_min == 0, condition
+    started = active_conditions({"algae_crash": build_condition(NOW)}, NOW)
+    assert combined_effects(started).sensor_offsets[ScenarioType.DO] == -2.5
+
+
+def test_effect_builds_up_gradually_when_a_condition_has_a_ramp(monkeypatch):
+    ramp = 20
+    monkeypatch.setitem(
+        CONDITIONS, ConditionType.ALGAE_CRASH, replace(CONDITIONS[ConditionType.ALGAE_CRASH], ramp_min=ramp)
+    )
     assert condition_intensity(ConditionType.ALGAE_CRASH, NOW, NOW) == 0.0
     assert condition_intensity(ConditionType.ALGAE_CRASH, NOW, NOW + timedelta(minutes=ramp / 2)) == 0.5
     assert condition_intensity(ConditionType.ALGAE_CRASH, NOW, NOW + timedelta(hours=10)) == 1.0
@@ -165,9 +177,11 @@ def test_retest_the_water_when_conditions_change_but_not_every_tick():
     assert ponds_to_retest({"p1": off}, {"p1": off}, last_test, NOW) == []  # unchanged since the last test
     # A condition that ended is a change too
     assert ponds_to_retest({"p1": {}}, {"p1": off}, last_test, NOW) == ["p1"]
-    # A remedy that ended a condition: test at once, even right after the last test
+    # A condition that just ended (a remedy): test at once, even right after the last test
     assert ponds_to_retest({"p2": {}}, {"p2": off}, last_test, NOW) == []
-    assert ponds_to_retest({"p2": {}}, {"p2": off}, last_test, NOW, ended={"p2"}) == ["p2"]
+    assert ponds_to_retest({"p2": {}}, {"p2": off}, last_test, NOW, changed={"p2"}) == ["p2"]
+    # A condition that just started: test at once too, so its incident opens on the worker's next cycle
+    assert ponds_to_retest({"p2": off}, {}, last_test, NOW, changed={"p2"}) == ["p2"]
 
 
 def test_liming_ends_the_rain_that_lowered_alkalinity():

@@ -82,9 +82,9 @@ def average_value(pond_id: str, metric: str, since: datetime, limit: int = 30) -
     return sum(d["value"] for d in docs) / len(docs) if docs else None
 
 
-def do_windows(pond_ids: list[str], window_sec: int) -> dict[str, dict]:
-    """5-minute DO window results for many ponds in a single aggregate, keyed by pond_id."""
-    pipeline = compute_do_drop_rate_pipeline(pond_ids, window_sec=window_sec)
+def do_windows(pond_ids: list[str], window_sec: int, level_readings: int | None = None) -> dict[str, dict]:
+    """DO window results (drop rate, lowest DO) for many ponds in a single aggregate, keyed by pond_id."""
+    pipeline = compute_do_drop_rate_pipeline(pond_ids, window_sec=window_sec, level_readings=level_readings)
     return {row["pond_id"]: row for row in metrics_collection().aggregate(pipeline)}
 
 

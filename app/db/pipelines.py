@@ -10,15 +10,17 @@ from app.db.mongo import EVENTS, INCIDENTS, METRICS_HOURLY
 
 
 def compute_do_drop_rate_pipeline(
-    pond_ids: list[str], window_sec: int = 300, now: datetime | None = None
+    pond_ids: list[str], window_sec: int = 300, now: datetime | None = None, level_readings: int | None = None
 ) -> list[dict[str, Any]]:
     """DO drop rate for many ponds in a single aggregate.
 
     The window is time-based (range + unit), not record-based: if a sensor drops packets
-    the window is still exactly 5 minutes and does not stretch.
+    the window is still exactly 5 minutes and does not stretch. With `level_readings`, `min_do` is the lowest of
+    only that many of the latest readings, so a low reading stops counting soon after DO is back up.
     """
     now = now or utcnow()
     window = {"range": [-window_sec, 0], "unit": "second"}
+    level_window = {"documents": [1 - level_readings, 0]} if level_readings else window
 
     return [
         {
@@ -38,7 +40,7 @@ def compute_do_drop_rate_pipeline(
                     "do_rate": {"$derivative": {"input": "$value", "unit": "minute"}, "window": window},
                     "first_do": {"$first": "$value", "window": window},
                     "window_start_ts": {"$first": "$timestamp", "window": window},
-                    "min_do": {"$min": "$value", "window": window},
+                    "min_do": {"$min": "$value", "window": level_window},
                 },
             }
         },

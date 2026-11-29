@@ -64,7 +64,7 @@ def ingest_records(records: list[MetricRecord]) -> dict:
 
 def _check_stopped_aerators(records: list[MetricRecord]) -> None:
     """Open a critical incident as soon as a pond's aerator reports "off" twice in a row, without waiting for the
-    worker's next cycle and 5-minute averages. A failed check is logged and never fails the ingest."""
+    worker's next cycle and its power average. A failed check is logged and never fails the ingest."""
     now = utcnow()
     stopped_now = {
         r.pond_id

@@ -14,7 +14,7 @@ class PondSnapshot:
     avg_pump_watts: float | None
     do_drop_rate: float | None  # mg/L/min, positive when DO falls
     min_do: float | None
-    # 5-minute average (not a single point, to avoid sensor noise); None = no data
+    # Average of the latest readings (LEVEL_READINGS: not a single point, to avoid sensor noise); None = no data
     avg_temperature: float | None = None
     avg_ph: float | None = None
     avg_salinity: float | None = None
@@ -48,6 +48,7 @@ class Thresholds:
     ph_warn_low: float
     ph_warn_high: float
     salinity_warn_low: float
+    salinity_warn_high: float
     orp_warn_low: float
     nh3_warn: float
     co2_warn: float
@@ -56,6 +57,8 @@ class Thresholds:
     alkalinity_warn_low: float
     # Warn when DO is forecast to reach do_critical within this many minutes
     do_forecast_warn_min: float = 30.0
+    # How many of the latest readings the averages (temperature, pH, salinity, aerator power) are taken over
+    level_readings: int = 2
     # Probe silent longer than this = offline; fewer than this share of expected readings over the window = flaky
     sensor_stale_sec: float = 120.0
     sensor_min_completeness: float = 0.5
@@ -75,6 +78,7 @@ class Thresholds:
             ph_warn_low=settings.PH_WARN_LOW,
             ph_warn_high=settings.PH_WARN_HIGH,
             salinity_warn_low=settings.SALINITY_WARN_LOW,
+            salinity_warn_high=settings.SALINITY_WARN_HIGH,
             orp_warn_low=settings.ORP_WARN_LOW,
             nh3_warn=settings.NH3_WARN,
             co2_warn=settings.CO2_WARN,
@@ -82,6 +86,7 @@ class Thresholds:
             nitrite_warn=settings.NITRITE_WARN,
             alkalinity_warn_low=settings.ALK_WARN,
             do_forecast_warn_min=settings.DO_FORECAST_WARN_MIN,
+            level_readings=settings.LEVEL_READINGS,
             sensor_stale_sec=settings.SENSOR_STALE_SEC,
             sensor_min_completeness=settings.SENSOR_MIN_COMPLETENESS,
             sensor_window_sec=settings.SENSOR_WINDOW_SEC,
@@ -127,10 +132,10 @@ def _forecast(s: PondSnapshot, t: Thresholds) -> str:
 
 def _pump_failure_text(s: PondSnapshot, t: Thresholds) -> str:
     """What the farmer reads (also in the alert email): only the measurements known so far. A stopped aerator caught at
-    ingest opens the incident before the worker has a 5-minute power average or a DO drop rate."""
+    ingest opens the incident before the worker has a power average or a DO drop rate."""
     parts = [f"Quạt ao {s.pond_id} đã dừng."]
     if s.avg_pump_watts is not None:
-        parts.append(f"Công suất trung bình 5 phút gần nhất: {s.avg_pump_watts:.1f} W.")
+        parts.append(f"Công suất trung bình {t.level_readings} lần đo gần nhất: {s.avg_pump_watts:.1f} W.")
     if s.do_drop_rate is not None:
         parts.append(f"Tốc độ giảm DO: {s.do_drop_rate:.4f} mg/L/phút.")
     if s.min_do is not None:
@@ -193,7 +198,7 @@ def _environment_finding(s: PondSnapshot, t: Thresholds) -> Finding | None:
         return Finding(
             Severity.WARNING,
             "Cảnh báo: Nhiệt độ nước ngoài ngưỡng",
-            f"Nhiệt độ trung bình 5 phút = {s.avg_temperature:.2f} °C, ngoài ngưỡng "
+            f"Nhiệt độ trung bình {t.level_readings} lần đo gần nhất = {s.avg_temperature:.2f} °C, ngoài ngưỡng "
             f"{t.temp_warn_low}–{t.temp_warn_high} °C.",
             "temperature_out_of_range",
         )
@@ -201,14 +206,24 @@ def _environment_finding(s: PondSnapshot, t: Thresholds) -> Finding | None:
         return Finding(
             Severity.WARNING,
             "Cảnh báo: pH ngoài ngưỡng",
-            f"pH trung bình 5 phút = {s.avg_ph:.2f}, ngoài ngưỡng {t.ph_warn_low}–{t.ph_warn_high}.",
+            f"pH trung bình {t.level_readings} lần đo gần nhất = {s.avg_ph:.2f}, ngoài ngưỡng "
+            f"{t.ph_warn_low}–{t.ph_warn_high}.",
             "ph_out_of_range",
         )
     if s.avg_salinity is not None and s.avg_salinity < t.salinity_warn_low:
         return Finding(
             Severity.WARNING,
             "Cảnh báo: Độ mặn thấp",
-            f"Độ mặn trung bình 5 phút = {s.avg_salinity:.2f} ppt < {t.salinity_warn_low} ppt.",
+            f"Độ mặn trung bình {t.level_readings} lần đo gần nhất = {s.avg_salinity:.2f} ppt < "
+            f"{t.salinity_warn_low} ppt.",
+            "salinity_out_of_range",
+        )
+    if s.avg_salinity is not None and s.avg_salinity > t.salinity_warn_high:
+        return Finding(
+            Severity.WARNING,
+            "Cảnh báo: Độ mặn cao",
+            f"Độ mặn trung bình {t.level_readings} lần đo gần nhất = {s.avg_salinity:.2f} ppt > "
+            f"{t.salinity_warn_high} ppt.",
             "salinity_out_of_range",
         )
     return None
