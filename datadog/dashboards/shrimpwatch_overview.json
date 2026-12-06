@@ -40,8 +40,8 @@
                     {
                       "name": "query1",
                       "data_source": "metrics",
-                      "aggregator": "last",
-                      "query": "sum:shrimpwatch.incident.active{$trang_trai,$ao}.rollup(max, 30)"
+                      "aggregator": "max",
+                      "query": "sum:shrimpwatch.incident.active{$trang_trai,$ao}"
                     }
                   ],
                   "conditional_formats": [
