@@ -29,7 +29,7 @@
               "title": "Số sự cố đang xảy ra",
               "title_size": "16",
               "title_align": "left",
-              "time": {"live_span": "5m"},
+              "time": {"live_span": "1m"},
               "autoscale": true,
               "precision": 0,
               "requests": [
@@ -60,7 +60,7 @@
               "title": "Dữ liệu gửi về / phút",
               "title_size": "16",
               "title_align": "left",
-              "time": {"live_span": "5m"},
+              "time": {"live_span": "1m"},
               "autoscale": true,
               "precision": 0,
               "custom_unit": "/phút",
